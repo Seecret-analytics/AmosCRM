@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AmosCRM — Products</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    /* ── 4 карточки статистики ────────────────────────────────────────── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .stat-card { border-radius: 14px; padding: 18px 20px; }
+    .stat-card.c-yellow { background: #B8A84A; }
+    .stat-card.c-teal   { background: #4A9E8E; }
+    .stat-card.c-orange { background: #C97A5A; }
+    .stat-card.c-mint   { background: #4A9E76; }
+
+    .stat-title { font-size: 13px; color: rgba(255,255,255,.85); margin-bottom: 8px; }
+    .stat-count {
+      font-size: 36px; font-weight: 700; color: #fff;
+      line-height: 1.1; margin-bottom: 8px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .stat-foot  { display: flex; align-items: center; gap: 8px; }
+    .stat-badge {
+      padding: 2px 10px; border-radius: 20px;
+      font-size: 12px; font-weight: 700; white-space: nowrap;
+    }
+    .stat-badge.positive { background: #3ecf8e; color: #03543f; }
+    .stat-badge.negative { background: #f87171; color: #7f1d1d; }
+    .stat-week  { font-size: 12px; color: rgba(255,255,255,.7); }
+
+    /* ── toolbar ──────────────────────────────────────────────────────── */
+    .toolbar {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .search-wrap { position: relative; flex: 1; min-width: 200px; }
+    .search-wrap svg {
+      position: absolute; left: 12px; top: 50%;
+      transform: translateY(-50%); opacity: .4; pointer-events: none;
+    }
+    .search-input {
+      width: 100%; padding: 10px 12px 10px 40px;
+      background: var(--input-bg); border: none; border-radius: 10px;
+      color: var(--text-primary); font-size: 14px; outline: none;
+      box-sizing: border-box;
+    }
+    .search-input::placeholder { color: var(--text-muted); }
+
+    .sort-btn {
+      padding: 10px 16px; background: var(--btn-secondary); border: none;
+      border-radius: 10px; color: var(--text-primary); font-size: 14px; cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tool-btn {
+      display: flex; align-items: center; gap: 6px;
+      padding: 10px 18px; border: none; border-radius: 10px;
+      font-size: 14px; cursor: pointer; white-space: nowrap;
+      transition: opacity .15s;
+    }
+    .tool-btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn-delete { background: var(--btn-secondary); color: #f87171; }
+    .btn-delete:not(:disabled):hover { background: #f8717122; }
+    .btn-edit-info { background: var(--btn-secondary); color: var(--text-primary); }
+    .btn-edit-info:not(:disabled):hover { background: rgba(255,255,255,.08); }
+
+    .add-btn {
+      padding: 10px 22px; background: #C97537; border: none;
+      border-radius: 10px; color: #fff; font-size: 14px;
+      font-weight: 700; cursor: pointer; white-space: nowrap;
+      transition: background .15s; margin-left: auto;
+    }
+    .add-btn:hover { background: #b06530; }
+
+    /* ── таблица ──────────────────────────────────────────────────────── */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    thead tr { background: var(--table-head-bg); }
+    thead th {
+      padding: 13px 14px; text-align: left;
+      font-size: 11px; font-weight: 700; letter-spacing: .07em;
+      color: var(--text-muted); text-transform: uppercase;
+    }
+    thead th:first-child { width: 44px; padding-left: 16px; }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
+    tbody tr:hover { background: var(--row-hover); }
+    tbody tr.row-selected { background: rgba(201,117,55,.12); }
+    tbody td { padding: 13px 14px; font-size: 14px; color: var(--text-primary); }
+    .td-check { padding-left: 16px !important; width: 44px; }
+    .td-name {
+      max-width: 240px; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .empty-state {
+      text-align: center; padding: 48px; color: var(--text-muted);
+    }
+
+    /* ── чекбокс ──────────────────────────────────────────────────────── */
+    .checkbox-wrap {
+      display: inline-flex; align-items: center;
+      cursor: pointer; position: relative;
+    }
+    .checkbox-wrap input[type="checkbox"] {
+      position: absolute; opacity: 0; width: 0; height: 0;
+    }
+    .checkmark {
+      width: 18px; height: 18px; border-radius: 4px;
+      border: 2px solid var(--text-muted);
+      background: transparent; transition: all .15s;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .checkbox-wrap input:checked + .checkmark {
+      background: var(--accent); border-color: var(--accent);
+    }
+    .checkbox-wrap input:checked + .checkmark::after {
+      content: "✓"; color: #fff; font-size: 12px; font-weight: 700;
+    }
+
+    /* ── статус-бейдж ─────────────────────────────────────────────────── */
+    .status-badge {
+      display: inline-block; padding: 5px 14px;
+      border-radius: 8px; font-size: 13px; font-weight: 600;
+      cursor: default;
+    }
+    .st-instock    { background: #3ecf8e22; color: #3ecf8e; }
+    .st-outofstock { background: #f8717122; color: #f87171; }
+    .st-restock    { background: #f59e0b22; color: #f59e0b; }
+
+    /* ── пагинация ────────────────────────────────────────────────────── */
+    .pagination {
+      display: flex; align-items: center;
+      justify-content: space-between;
+      margin-top: 20px; font-size: 13px; color: var(--text-muted);
+    }
+    .page-nav { display: flex; align-items: center; gap: 8px; }
+    .page-input {
+      width: 46px; text-align: center; padding: 5px;
+      background: var(--input-bg); border: none;
+      border-radius: 6px; color: var(--text-primary); font-size: 13px;
+    }
+    .page-btn {
+      width: 30px; height: 30px; border-radius: 50%; border: none;
+      background: var(--btn-secondary); color: var(--text-primary);
+      cursor: pointer; font-size: 16px;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .page-btn:disabled { opacity: .3; cursor: default; }
+
+    /* ── модалки ──────────────────────────────────────────────────────── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.65); z-index: 100;
+      align-items: center; justify-content: center; padding: 32px 16px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: var(--sidebar-bg); border-radius: 16px;
+      padding: 28px 32px; width: 420px; max-width: 95vw;
+      box-shadow: 0 20px 60px rgba(0,0,0,.5);
+    }
+    .modal-header {
+      display: flex; align-items: center;
+      justify-content: space-between; margin-bottom: 22px;
+    }
+    .modal-header h2 { font-size: 20px; color: var(--text-primary); }
+    .modal-close {
+      background: none; border: none; color: var(--text-muted);
+      font-size: 22px; cursor: pointer; padding: 2px 8px; border-radius: 6px;
+    }
+    .modal-close:hover { background: var(--btn-secondary); }
+    .form-group { margin-bottom: 14px; }
+    .form-group label {
+      display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px;
+    }
+    .form-group input {
+      width: 100%; padding: 10px 14px;
+      background: var(--input-bg); border: 1px solid transparent; border-radius: 8px;
+      color: var(--text-primary); font-size: 14px; outline: none; box-sizing: border-box;
+      transition: border-color .15s;
+    }
+    .form-group input:focus { border-color: var(--accent); }
+    .form-actions { display: flex; gap: 12px; margin-top: 22px; }
+    .btn-cancel {
+      flex: 1; padding: 11px; background: var(--btn-secondary);
+      border: none; border-radius: 8px; color: var(--text-primary);
+      font-size: 14px; cursor: pointer;
+    }
+    .btn-save {
+      flex: 1; padding: 11px; background: #C97537; border: none;
+      border-radius: 8px; color: #fff; font-size: 14px; font-weight: 700;
+      cursor: pointer; transition: background .15s;
+    }
+    .btn-save:disabled { background: #6b5040; cursor: not-allowed; }
+    .btn-save:not(:disabled):hover { background: #b06530; }
+
+    /* ── toast ────────────────────────────────────────────────────────── */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 300;
+      background: #3ecf8e; color: #03543f;
+      padding: 12px 20px; border-radius: 10px;
+      font-size: 14px; font-weight: 600;
+      transform: translateY(60px); opacity: 0; transition: all .25s;
+    }
+    .toast.error { background: #f87171; color: #7f1d1d; }
+    .toast.show  { transform: translateY(0); opacity: 1; }
+  </style>
+</head>
+<body>
+<div class="app-layout">
+
+  <!-- Сайдбар -->
+  <aside class="sidebar">
+    <div class="logo">
+      <span class="logo-icon"></span>
+      <span class="logo-text">AmosCRM</span>
+    </div>
+    <nav class="nav">
+      <a href="dashboard.html"  class="nav-item"><span id="nav-icon-dashboard" class="nav-icon"></span> Dashboard</a>
+      <a href="orders.html"     class="nav-item"><span id="nav-icon-order" class="nav-icon"></span> Order</a>
+      <a href="products.html"   class="nav-item active"><span id="nav-icon-products" class="nav-icon"></span> Product</a>
+      <a href="customers.html"  class="nav-item"><span id="nav-icon-customer" class="nav-icon"></span> Customers</a>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="#" class="nav-item"><span class="nav-icon">→</span> Exit</a>
+      <a href="#" class="nav-item"><span class="nav-icon">?</span> Help Center</a>
+    </div>
+  </aside>
+
+  <!-- Основной контент -->
+  <main class="main-content">
+    <header class="page-header">
+      <h1 class="page-title">Product list</h1>
+      <div class="user-avatar"></div>
+    </header>
+
+    <!-- 4 карточки статистики -->
+    <div class="stats-grid">
+      <div class="stat-card c-yellow">
+        <div class="stat-title">Total product</div>
+        <div class="stat-count" id="stat-total">—</div>
+        <div class="stat-foot">
+          <span class="stat-badge positive" id="badge-total">+0</span>
+          <span class="stat-week">vs last week</span>
+        </div>
+      </div>
+      <div class="stat-card c-teal">
+        <div class="stat-title">Product Revenue</div>
+        <div class="stat-count" id="stat-revenue">—</div>
+        <div class="stat-foot">
+          <span class="stat-badge positive" id="badge-revenue">+0</span>
+          <span class="stat-week">vs last week</span>
+        </div>
+      </div>
+      <div class="stat-card c-orange">
+        <div class="stat-title">Product Sold</div>
+        <div class="stat-count" id="stat-sold">—</div>
+        <div class="stat-foot">
+          <span class="stat-badge positive" id="badge-sold">+0%</span>
+          <span class="stat-week">vs last week</span>
+        </div>
+      </div>
+      <div class="stat-card c-mint">
+        <div class="stat-title">Avg. Weeks Sales</div>
+        <div class="stat-count" id="stat-avg">—</div>
+        <div class="stat-foot">
+          <span class="stat-badge positive" id="badge-avg">+0%</span>
+          <span class="stat-week">vs last week</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <div class="search-wrap">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input class="search-input" id="search-input"
+               type="text" placeholder="Search..." autocomplete="off">
+      </div>
+      <button class="sort-btn" id="sort-btn">↕ Sort: default</button>
+      <button class="tool-btn btn-delete"    id="delete-btn" disabled>🗑 Delete</button>
+      <button class="tool-btn btn-edit-info" id="edit-btn"   disabled>✎ Edit Info</button>
+      <button class="add-btn" id="add-btn">+ Add product</button>
+    </div>
+
+    <!-- Таблица -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="td-check">
+              <label class="checkbox-wrap">
+                <input type="checkbox" id="cb-all">
+                <span class="checkmark"></span>
+              </label>
+            </th>
+            <th>PRODUCT</th>
+            <th>PRICES</th>
+            <th>REVENUE</th>
+            <th>RESERVED</th>
+            <th>STOCK</th>
+            <th>STATUS</th>
+          </tr>
+        </thead>
+        <tbody id="products-tbody">
+          <tr><td colspan="7" class="empty-state">Загрузка...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Пагинация -->
+    <div class="pagination">
+      <div class="page-nav">
+        <span>Go to page</span>
+        <input class="page-input" id="page-input" type="number" value="1" min="1">
+        <button class="page-btn" id="btn-next">›</button>
+      </div>
+      <span id="page-info">1 of 1</span>
+      <div style="display:flex;gap:6px;">
+        <button class="page-btn" id="btn-prev">‹</button>
+        <button class="page-btn" id="btn-next2">›</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ══ МОДАЛКА СОЗДАНИЯ / РЕДАКТИРОВАНИЯ ════════════════════════════════════ -->
+<div class="modal-overlay" id="form-overlay">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2 id="form-title">Новый товар</h2>
+      <button class="modal-close" id="form-close-x">✕</button>
+    </div>
+    <div class="form-group">
+      <label>Название <span style="color:#f87171">*</span></label>
+      <input type="text" id="f-name" placeholder="Название товара">
+    </div>
+    <div class="form-group">
+      <label>Цена <span style="color:#f87171">*</span></label>
+      <input type="number" id="f-price" placeholder="0.00" step="0.01" min="0">
+    </div>
+    <div class="form-actions">
+      <button class="btn-cancel" id="form-cancel">Отмена</button>
+      <button class="btn-save"   id="form-save">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script type="module" src="../js/products.js"></script>
+</body>
+</html>

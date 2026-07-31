@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AmosCRM — Dashboard</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    /* ── Шапка страницы ───────────────────────────────────────────────── */
+    .dash-header {
+      display: flex; align-items: center;
+      justify-content: space-between; margin-bottom: 28px;
+    }
+    .dash-header h1 { font-size: 32px; font-weight: 700; color: var(--text-primary); }
+    .dash-meta { display: flex; align-items: center; gap: 14px; }
+    #last-updated { font-size: 12px; color: var(--text-muted); }
+
+    .refresh-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: none;
+      background: var(--btn-secondary); color: var(--text-muted);
+      cursor: pointer; font-size: 16px;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .15s;
+    }
+    .refresh-btn:hover { background: rgba(255,255,255,.1); color: var(--text-primary); }
+    .refresh-btn.spinning { animation: spin .6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── KPI плашки (2 ряда по 3) ────────────────────────────────────── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .kpi-card {
+      background: var(--card-bg);
+      border-radius: 14px;
+      padding: 20px 22px;
+      display: flex; flex-direction: column; gap: 4px;
+      border-left: 4px solid transparent;
+      transition: transform .15s;
+    }
+    .kpi-card:hover { transform: translateY(-2px); }
+    .kpi-card.accent-orange { border-left-color: #C97537; }
+    .kpi-card.accent-teal   { border-left-color: #4A9E8E; }
+    .kpi-card.accent-yellow { border-left-color: #B8A84A; }
+    .kpi-card.accent-green  { border-left-color: #3ecf8e; }
+    .kpi-card.accent-red    { border-left-color: #f87171; }
+    .kpi-card.accent-blue   { border-left-color: #60a5fa; }
+
+    .kpi-icon { font-size: 20px; margin-bottom: 4px; }
+    .kpi-label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
+    .kpi-value { font-size: 28px; font-weight: 700; color: var(--text-primary); line-height: 1.1; }
+    .kpi-sub { font-size: 12px; margin-top: 2px; }
+    .kpi-sub.positive { color: #3ecf8e; }
+    .kpi-sub.neutral  { color: var(--text-muted); }
+
+    /* ── Сетка нижней части ──────────────────────────────────────────── */
+    /* Строка 1: линейный график (широкий) + пончик */
+    .charts-row-1 {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    /* Строка 2: столбчатый график + топ-товары */
+    .charts-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    /* ── Общая обёртка графика ───────────────────────────────────────── */
+    .chart-card {
+      background: var(--card-bg);
+      border-radius: 14px;
+      padding: 20px 22px;
+    }
+    .chart-title {
+      font-size: 14px; font-weight: 700;
+      color: var(--text-primary); margin-bottom: 4px;
+    }
+    .chart-subtitle {
+      font-size: 12px; color: var(--text-muted); margin-bottom: 16px;
+    }
+
+    /* ── Canvas ──────────────────────────────────────────────────────── */
+    .chart-canvas-wrap { position: relative; width: 100%; }
+    canvas {
+      display: block; width: 100%; border-radius: 6px;
+    }
+    #chart-orders  { height: 190px; }
+    #chart-revenue { height: 190px; }
+
+    /* ── Пончик ──────────────────────────────────────────────────────── */
+    .donut-wrap {
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+    }
+    #chart-donut { width: 160px !important; height: 160px !important; flex-shrink: 0; }
+
+    .donut-legend { width: 100%; }
+    .legend-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 5px 0; border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .legend-item:last-child { border-bottom: none; }
+    .legend-dot {
+      width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+    }
+    .legend-label { flex: 1; color: var(--text-primary); }
+    .legend-val   { color: var(--text-muted); white-space: nowrap; }
+
+    /* ── Топ-5 товаров ───────────────────────────────────────────────── */
+    .top-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .top-item:last-child { border-bottom: none; }
+    .top-rank {
+      width: 24px; height: 24px; border-radius: 50%;
+      background: var(--btn-secondary);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .top-item:first-child .top-rank { background: #C9753744; color: #C97537; }
+
+    .top-info { flex: 1; min-width: 0; }
+    .top-name {
+      font-size: 13px; color: var(--text-primary); font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-bottom: 5px;
+    }
+    .top-bar-wrap {
+      height: 4px; background: var(--border); border-radius: 2px; overflow: hidden;
+    }
+    .top-bar {
+      height: 100%; background: #C97537; border-radius: 2px;
+      transition: width .4s ease;
+    }
+    .top-right { text-align: right; flex-shrink: 0; }
+    .top-revenue { font-size: 13px; font-weight: 700; color: var(--accent); }
+    .top-sold    { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .top-empty   { color: var(--text-muted); font-size: 14px; padding: 20px 0; text-align: center; }
+
+    /* ── toast ───────────────────────────────────────────────────────── */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 300;
+      background: #3ecf8e; color: #03543f;
+      padding: 12px 20px; border-radius: 10px;
+      font-size: 14px; font-weight: 600;
+      transform: translateY(60px); opacity: 0; transition: all .25s;
+    }
+    .toast.error { background: #f87171; color: #7f1d1d; }
+    .toast.show  { transform: translateY(0); opacity: 1; }
+  </style>
+</head>
+<body>
+<div class="app-layout">
+
+  <!-- Сайдбар -->
+  <aside class="sidebar">
+    <div class="logo">
+      <span class="logo-icon"></span>
+      <span class="logo-text">AmosCRM</span>
+    </div>
+    <nav class="nav">
+      <a href="dashboard.html"  class="nav-item active"><span id="nav-icon-dashboard" class="nav-icon"></span> Dashboard</a>
+      <a href="orders.html"     class="nav-item"><span id="nav-icon-order" class="nav-icon"></span> Order</a>
+      <a href="products.html"   class="nav-item"><span id="nav-icon-products" class="nav-icon"></span> Product</a>
+      <a href="customers.html"  class="nav-item"><span id="nav-icon-customer" class="nav-icon"></span> Customers</a>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="#" class="nav-item"><span class="nav-icon">→</span> Exit</a>
+      <a href="#" class="nav-item"><span class="nav-icon">?</span> Help Center</a>
+    </div>
+  </aside>
+
+  <!-- Контент -->
+  <main class="main-content">
+
+    <!-- Шапка -->
+    <div class="dash-header">
+      <h1 class="page-title">Dashboard</h1>
+      <div class="dash-meta">
+        <span id="last-updated"></span>
+        <button class="refresh-btn" id="refresh-btn" title="Обновить">↻</button>
+        <div class="user-avatar"></div>
+      </div>
+    </div>
+
+    <!-- KPI плашки -->
+    <div class="kpi-grid">
+      <div class="kpi-card accent-orange">
+        <div class="kpi-icon">📦</div>
+        <div class="kpi-label">Всего заказов</div>
+        <div class="kpi-value" id="kpi-orders">—</div>
+        <div class="kpi-sub neutral" id="kpi-orders-sub"></div>
+      </div>
+      <div class="kpi-card accent-teal">
+        <div class="kpi-icon">👥</div>
+        <div class="kpi-label">Клиентов</div>
+        <div class="kpi-value" id="kpi-customers">—</div>
+        <div class="kpi-sub neutral" id="kpi-customers-sub"></div>
+      </div>
+      <div class="kpi-card accent-green">
+        <div class="kpi-icon">💰</div>
+        <div class="kpi-label">Общая выручка</div>
+        <div class="kpi-value" id="kpi-revenue">—</div>
+        <div class="kpi-sub neutral" id="kpi-revenue-sub"></div>
+      </div>
+      <div class="kpi-card accent-yellow">
+        <div class="kpi-icon">🧾</div>
+        <div class="kpi-label">Средний чек</div>
+        <div class="kpi-value" id="kpi-avgcheck">—</div>
+      </div>
+      <div class="kpi-card accent-blue">
+        <div class="kpi-icon">🏪</div>
+        <div class="kpi-label">Товаров в наличии</div>
+        <div class="kpi-value" id="kpi-stock">—</div>
+      </div>
+      <div class="kpi-card accent-red">
+        <div class="kpi-icon">⏳</div>
+        <div class="kpi-label">В обработке</div>
+        <div class="kpi-value" id="kpi-active">—</div>
+      </div>
+    </div>
+
+    <!-- Строка 1: Линейный + Пончик -->
+    <div class="charts-row-1">
+
+      <!-- Линейный график заказов -->
+      <div class="chart-card">
+        <div class="chart-title">Заказы за последние 30 дней</div>
+        <div class="chart-subtitle">Количество новых заказов по дням</div>
+        <div class="chart-canvas-wrap">
+          <canvas id="chart-orders"></canvas>
+        </div>
+      </div>
+
+      <!-- Пончик -->
+      <div class="chart-card">
+        <div class="chart-title">Заказы по статусам</div>
+        <div class="chart-subtitle">Распределение всех заказов</div>
+        <div class="donut-wrap">
+          <canvas id="chart-donut"></canvas>
+          <div class="donut-legend" id="donut-legend"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Строка 2: Столбчатый + Топ-5 -->
+    <div class="charts-row-2">
+
+      <!-- Столбчатый график выручки -->
+      <div class="chart-card">
+        <div class="chart-title">Выручка по месяцам</div>
+        <div class="chart-subtitle">Последние 6 месяцев</div>
+        <div class="chart-canvas-wrap">
+          <canvas id="chart-revenue"></canvas>
+        </div>
+      </div>
+
+      <!-- Топ-5 товаров -->
+      <div class="chart-card">
+        <div class="chart-title">Топ‑5 товаров</div>
+        <div class="chart-subtitle">По суммарной выручке</div>
+        <div id="top-products-list"></div>
+      </div>
+
+    </div>
+
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<script type="module" src="../js/dashboard.js"></script>
+</body>
+</html>

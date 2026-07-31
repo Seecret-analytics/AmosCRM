@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AmosCRM — Customers</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    /* ── toolbar ──────────────────────────────────────────────── */
+    .toolbar {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 24px; flex-wrap: wrap;
+    }
+    .search-wrap { position: relative; flex: 1; min-width: 200px; }
+    .search-wrap svg {
+      position: absolute; left: 12px; top: 50%;
+      transform: translateY(-50%); opacity: .4;
+    }
+    .search-input {
+      width: 100%; padding: 10px 12px 10px 40px;
+      background: var(--input-bg); border: none; border-radius: 10px;
+      color: var(--text-primary); font-size: 14px; outline: none;
+    }
+    .search-input::placeholder { color: var(--text-muted); }
+
+    /* Person / Group табы */
+    .tabs {
+      display: flex; gap: 0; background: transparent;
+      border-bottom: 2px solid var(--border);
+    }
+    .tab-btn {
+      padding: 8px 18px; background: none; border: none;
+      color: var(--text-muted); font-size: 14px; font-weight: 600;
+      cursor: pointer; border-bottom: 2px solid transparent;
+      margin-bottom: -2px; transition: color .15s, border-color .15s;
+    }
+    .tab-btn.active { color: var(--text-primary); border-bottom-color: var(--text-primary); }
+    .tab-btn:hover:not(.active) { color: var(--text-primary); }
+
+    .sort-btn {
+      padding: 10px 16px; background: var(--btn-secondary); border: none;
+      border-radius: 10px; color: var(--text-primary); font-size: 14px; cursor: pointer;
+    }
+    .add-btn {
+      padding: 10px 22px; background: #C97537; border: none;
+      border-radius: 10px; color: #fff; font-size: 14px;
+      font-weight: 700; cursor: pointer; white-space: nowrap;
+      transition: background .15s;
+    }
+    .add-btn:hover { background: #b06530; }
+
+    /* ── карточки ─────────────────────────────────────────────── */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .customer-card {
+      position: relative;
+      background: var(--card-bg);
+      border-radius: 16px;
+      padding: 22px 20px 16px;
+      cursor: default;
+      transition: transform .15s, box-shadow .15s;
+    }
+    .customer-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0,0,0,.25);
+    }
+
+    /* невидимая кнопка-оверлей для клика по всей карточке */
+    .card-open-btn {
+      position: absolute; inset: 0; background: none;
+      border: none; cursor: pointer; border-radius: 16px; z-index: 1;
+    }
+
+    /* стрелка-иконка справа сверху */
+    .card-arrow {
+      position: absolute; top: 14px; right: 14px;
+      width: 30px; height: 30px; border-radius: 50%;
+      background: rgba(0,0,0,.25);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text-muted); z-index: 2; pointer-events: none;
+    }
+
+    /* аватар с инициалами */
+    .card-avatar {
+      width: 48px; height: 48px; border-radius: 50%;
+      background: #5a7a6a;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; font-weight: 700; color: #fff;
+      margin-bottom: 10px; flex-shrink: 0;
+      z-index: 2; position: relative;
+    }
+
+    .card-name {
+      font-size: 18px; font-weight: 700;
+      color: var(--text-primary); margin-bottom: 6px;
+      position: relative; z-index: 2;
+    }
+    .card-info {
+      font-size: 13px; color: var(--text-muted);
+      margin-bottom: 3px; position: relative; z-index: 2;
+    }
+    .card-footer {
+      display: flex; align-items: center; gap: 6px;
+      margin-top: 14px; position: relative; z-index: 2;
+    }
+    .card-group-label { font-size: 13px; color: var(--text-muted); }
+
+    /* group badge */
+    .card-group-badge {
+      display: inline-block; padding: 3px 12px;
+      border-radius: 20px; font-size: 12px; font-weight: 700;
+    }
+    .g-lead     { background: #3ecf8e33; color: #3ecf8e; }
+    .g-progress { background: #60a5fa33; color: #60a5fa; }
+    .g-hold     { background: #f59e0b33; color: #f59e0b; }
+    .g-closed   { background: #f8717133; color: #f87171; }
+
+    .card-delete-btn {
+      margin-left: auto; width: 26px; height: 26px;
+      border-radius: 50%; border: none;
+      background: rgba(255,255,255,.07); color: var(--text-muted);
+      cursor: pointer; font-size: 13px;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .1s, color .1s;
+    }
+    .card-delete-btn:hover { background: #f8717122; color: #f87171; }
+
+    /* ── группировка ───────────────────────────────────────────── */
+    .group-section { margin-bottom: 28px; }
+    .group-label {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 14px;
+    }
+    .group-count { font-size: 13px; color: var(--text-muted); }
+    .group-cards {
+      display: grid; grid-template-columns: repeat(3,1fr); gap: 16px;
+    }
+
+    /* ── пустые состояния ──────────────────────────────────────── */
+    .grid-empty, .grid-error {
+      grid-column: 1/-1; text-align: center;
+      padding: 64px 0; color: var(--text-muted); font-size: 15px;
+    }
+    .grid-error { color: #f87171; }
+
+    /* ── пагинация ─────────────────────────────────────────────── */
+    .pagination {
+      display: flex; align-items: center;
+      justify-content: space-between;
+      margin-top: 24px; font-size: 13px; color: var(--text-muted);
+    }
+    .page-nav { display: flex; align-items: center; gap: 8px; }
+    .page-input {
+      width: 46px; text-align: center; padding: 5px;
+      background: var(--input-bg); border: none;
+      border-radius: 6px; color: var(--text-primary); font-size: 13px;
+    }
+    .page-btn {
+      width: 30px; height: 30px; border-radius: 50%; border: none;
+      background: var(--btn-secondary); color: var(--text-primary);
+      cursor: pointer; font-size: 16px;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .page-btn:disabled { opacity: .3; cursor: default; }
+
+    /* ══════════════════════════════════════════════════════════
+       ОБЩИЕ СТИЛИ МОДАЛОК
+    ══════════════════════════════════════════════════════════ */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.65); z-index: 100;
+      align-items: center; justify-content: center;
+      padding: 32px 16px;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal-box {
+      background: var(--sidebar-bg); border-radius: 16px;
+      padding: 28px 32px; width: 440px; max-width: 95vw;
+      box-shadow: 0 20px 60px rgba(0,0,0,.5);
+    }
+    .modal-header {
+      display: flex; align-items: center;
+      justify-content: space-between; margin-bottom: 22px;
+    }
+    .modal-header h2 { font-size: 20px; color: var(--text-primary); }
+    .modal-close {
+      background: none; border: none; color: var(--text-muted);
+      font-size: 20px; cursor: pointer; padding: 4px 8px;
+      border-radius: 6px; transition: background .1s;
+    }
+    .modal-close:hover { background: var(--btn-secondary); }
+
+    /* ── форма ─────────────────────────────────────────────── */
+    .form-group { margin-bottom: 14px; }
+    .form-group label {
+      display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px;
+    }
+    .form-group input,
+    .form-group select {
+      width: 100%; padding: 10px 14px;
+      background: var(--input-bg); border: 1px solid transparent;
+      border-radius: 8px; color: var(--text-primary);
+      font-size: 14px; outline: none; box-sizing: border-box;
+      transition: border-color .15s;
+    }
+    .form-group input:focus { border-color: var(--accent); }
+    .form-group select option { background: #2a3830; }
+
+    .form-actions { display: flex; gap: 12px; margin-top: 22px; }
+    .btn-cancel {
+      flex: 1; padding: 11px; background: var(--btn-secondary);
+      border: none; border-radius: 8px; color: var(--text-primary);
+      font-size: 14px; cursor: pointer;
+    }
+    .btn-save {
+      flex: 1; padding: 11px; background: #C97537;
+      border: none; border-radius: 8px; color: #fff;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+      transition: background .15s;
+    }
+    .btn-save:disabled { background: #6b5040; cursor: not-allowed; }
+    .btn-save:not(:disabled):hover { background: #b06530; }
+
+    /* ── просмотр клиента ─────────────────────────────────── */
+    .view-avatar-row {
+      display: flex; align-items: center; gap: 16px; margin-bottom: 22px;
+    }
+    .view-avatar {
+      width: 64px; height: 64px; border-radius: 50%;
+      background: #5a7a6a; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px; font-weight: 700; color: #fff;
+    }
+    .view-name { font-size: 20px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; }
+    .view-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 22px; }
+    .view-field { background: var(--input-bg); border-radius: 8px; padding: 10px 14px; }
+    .vl { display: block; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
+    .vv { font-size: 14px; color: var(--text-primary); font-weight: 600; }
+    .view-actions { display: flex; justify-content: flex-end; }
+    .btn-edit {
+      padding: 10px 20px; background: var(--btn-secondary);
+      border: none; border-radius: 8px; color: var(--text-primary);
+      font-size: 14px; cursor: pointer; transition: background .15s;
+    }
+    .btn-edit:hover { background: #3a4f44; }
+    .view-loading, .view-error {
+      padding: 40px; text-align: center; color: var(--text-muted);
+    }
+    .view-error { color: #f87171; }
+
+    /* ── toast ────────────────────────────────────────────── */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 300;
+      background: #3ecf8e; color: #03543f;
+      padding: 12px 20px; border-radius: 10px;
+      font-size: 14px; font-weight: 600;
+      transform: translateY(60px); opacity: 0; transition: all .25s;
+    }
+    .toast.error { background: #f87171; color: #7f1d1d; }
+    .toast.show  { transform: translateY(0); opacity: 1; }
+  </style>
+</head>
+<body>
+<div class="app-layout">
+
+  <!-- Сайдбар -->
+  <aside class="sidebar">
+    <div class="logo">
+      <span class="logo-icon"></span>
+      <span class="logo-text">AmosCRM</span>
+    </div>
+    <nav class="nav">
+      <a href="dashboard.html"  class="nav-item"><span id="nav-icon-dashboard" class="nav-icon"></span> Dashboard</a>
+      <a href="orders.html"     class="nav-item"><span id="nav-icon-order" class="nav-icon"></span> Order</a>
+      <a href="products.html"   class="nav-item"><span id="nav-icon-products" class="nav-icon"></span> Product</a>
+      <a href="customers.html"  class="nav-item active"><span id="nav-icon-customer" class="nav-icon"></span> Customers</a>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="#" class="nav-item"><span class="nav-icon">→</span> Exit</a>
+      <a href="#" class="nav-item"><span class="nav-icon">?</span> Help Center</a>
+    </div>
+  </aside>
+
+  <!-- Основной контент -->
+  <main class="main-content">
+    <header class="page-header">
+      <h1 class="page-title">Customer list</h1>
+      <div class="user-avatar"></div>
+    </header>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <!-- Поиск -->
+      <div class="search-wrap">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input class="search-input" id="search-input"
+               type="text" placeholder="Search..." autocomplete="off">
+      </div>
+
+      <!-- Сортировка -->
+      <button class="sort-btn" id="sort-btn">↕ Sort: default</button>
+
+      <!-- Переключатель Person / Group -->
+      <div class="tabs">
+        <button class="tab-btn active" id="tab-person">Person</button>
+        <button class="tab-btn"        id="tab-group">Group</button>
+      </div>
+
+      <!-- Кнопка добавления -->
+      <button class="add-btn" id="add-btn">+ Add customers</button>
+    </div>
+
+    <!-- Сетка карточек -->
+    <div id="customers-grid">
+      <div class="cards-grid">
+        <div class="grid-empty">Загрузка...</div>
+      </div>
+    </div>
+
+    <!-- Пагинация -->
+    <div class="pagination">
+      <div class="page-nav">
+        <span>Go to page</span>
+        <input class="page-input" id="page-input" type="number" value="1" min="1">
+        <button class="page-btn" id="btn-next">›</button>
+      </div>
+      <span id="page-info">1 of 1</span>
+      <div style="display:flex;gap:6px;">
+        <button class="page-btn" id="btn-prev">‹</button>
+        <button class="page-btn" id="btn-next-r">›</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ══ МОДАЛКА ПРОСМОТРА КЛИЕНТА ════════════════════════════════════════════ -->
+<div class="modal-overlay" id="view-overlay">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2>Информация о клиенте</h2>
+      <button class="modal-close" id="view-close">✕</button>
+    </div>
+    <div id="view-body">
+      <div class="view-loading">Загрузка...</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ МОДАЛКА СОЗДАНИЯ / РЕДАКТИРОВАНИЯ ════════════════════════════════════ -->
+<div class="modal-overlay" id="form-overlay">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2 id="form-title">Новый клиент</h2>
+      <button class="modal-close" id="form-close-x">✕</button>
+    </div>
+
+    <div class="form-group">
+      <label>Полное имя <span style="color:#f87171">*</span></label>
+      <input type="text" id="f-fullname" placeholder="Иванов Иван Иванович">
+    </div>
+    <div class="form-group">
+      <label>Телефон</label>
+      <input type="text" id="f-phone" placeholder="+7 900 000 00 00">
+    </div>
+    <div class="form-group">
+      <label>E-mail</label>
+      <input type="email" id="f-email" placeholder="example@mail.com">
+    </div>
+    <div class="form-group">
+      <label>Группа (CRM-статус)</label>
+      <select id="f-group">
+        <option value="Lead">Lead</option>
+        <option value="In Progress">In Progress</option>
+        <option value="On Hold">On Hold</option>
+        <option value="Closed">Closed</option>
+      </select>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn-cancel" id="form-cancel">Отмена</button>
+      <button class="btn-save"   id="form-save">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script type="module" src="../js/customers.js"></script>
+</body>
+</html>
